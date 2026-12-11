@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com; worker-src 'self'; manifest-src 'self'">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2b5fd9">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Best PA Phone</title>
+<style>
+:root{--bg:#111827;--surface:#1f2937;--input:#0f172a;--text:#f3f4f6;--muted:#9ca3af;--accent:#2563eb;--line:#374151;
+--font:"Noto Sans Tamil","Noto Sans Telugu","Nirmala UI","Gautami","Latha",Roboto,system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:var(--font);font-size:18px;line-height:1.6}
+button,input,textarea,select{font:inherit;color:inherit}
+#app{display:flex;flex-direction:column;height:100dvh;max-width:900px;margin:0 auto}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+header h1{font-size:1.1rem;margin:0;flex:1 1 100%;white-space:nowrap}
+select,button,textarea,input{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--input);padding:8px 14px}
+select{flex:1 1 140px;min-width:0}
+button{background:var(--accent);border:0;cursor:pointer;font-weight:600;padding:8px 18px}
+button.sec{background:var(--surface);border:1px solid var(--line)}
+button:disabled{opacity:.5}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:85%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;overflow-wrap:anywhere}
+.u{align-self:flex-end;background:var(--accent)}
+.a{align-self:flex-start;background:var(--surface);border:1px solid var(--line)}
+footer{padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--surface);border-top:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;resize:none;max-height:140px}
+#status{font-size:.85rem;color:var(--muted);padding:0 2px 6px;min-height:1.4em}
+.panel{margin:auto;width:min(92vw,440px);display:flex;flex-direction:column;gap:12px;padding:20px}
+.hide{display:none!important}
+.tag{display:block;font-size:.75rem;color:var(--muted);margin-bottom:2px}
+.spk{background:none;border:0;min-height:32px;padding:0 6px;font-size:1rem}
+#settings{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:16px;z-index:5}
+#settings .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#settings h2{font-size:1rem;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px}
+label.chk{display:flex;gap:10px;align-items:center}label.chk input{min-height:0;width:22px;height:22px}
+.muted{font-size:.9rem;color:var(--muted)}
+#teach{padding:10px 0;display:flex;flex-direction:column;gap:8px}
+#learnbar.hide{display:none!important}
+#planbar{display:flex;flex-direction:column;gap:4px;padding:8px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:12px;background:rgba(80,140,255,.12)}
+#planbar.hide{display:none!important}
+.item{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.item .row{margin-top:6px}
+
+#recbar.hide{display:none!important}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+#sheet.hide{display:none!important}
+#viewer{position:fixed;inset:0;background:#000d;z-index:9;display:flex;align-items:center;justify-content:center}
+#viewer.hide{display:none!important}
+#viewer img{max-width:100%;max-height:100%}
+.b img.pic{display:block;max-width:100%;max-height:260px;border-radius:10px;margin-bottom:4px}
+.b audio{width:100%;margin:4px 0}
+#rem{font-size:.7rem!important}
+.mini{display:block;min-height:30px!important;padding:2px 10px!important;font-size:.8rem!important;margin-top:4px}
+/* ---- phone layout (portrait, one hand) ---- */
+html,body{font-size:16px}
+#app{max-width:none}
+header{padding:8px 10px;gap:6px}
+header h1{font-size:1rem;flex:1 1 100%}
+header select{flex:1 1 40%;min-height:44px}
+header button{min-height:44px;padding:6px 12px;flex:0 0 auto}
+#who{flex:1 1 45%}#chat{flex:1 1 45%}
+select,button,textarea,input{min-height:44px;font-size:16px}
+#msgs{padding:10px;gap:8px}
+.b{max-width:94%;padding:8px 12px}
+footer{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+footer .row{flex-wrap:wrap;gap:6px}
+footer .row textarea{flex:1 1 100%}
+footer .row button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:.8rem}
+#send{flex:1.4 1 0!important}
+#status{font-size:.8rem}
+#learnbar span{font-size:.85rem}
+.panel{width:92vw}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="lock" class="panel">
+  <h1>Best PA</h1>
+  <div id="lockmsg" class="muted"></div>
+  <input id="pw" type="password" autocomplete="off" placeholder="Passphrase">
+  <input id="pw2" class="hide" type="password" autocomplete="off" placeholder="Repeat passphrase">
+  <button id="unlock">Unlock</button>
+  <div id="lockerr" class="muted" style="color:#f87171"></div>
+ </div>
+ <header class="hide" id="top">
+  <h1>Best PA <span class="muted" id="mode" role="button" tabindex="0" title="Tap to switch Offline / Online AI" style="cursor:pointer;border:1px solid var(--line);border-radius:10px;padding:1px 8px;font-size:.8rem">offline</span></h1>
+  <select id="who" aria-label="Character"></select>
+  <button class="sec" id="addc" title="Add character">+</button>
+  <select id="chat" aria-label="Chat"></select>
+  <button class="sec" id="new">New chat</button>
+  <button class="sec" id="gear" title="Settings" aria-label="Settings">⚙</button>
+ </header>
+ <div id="msgs" class="hide"></div>
+ <footer class="hide" id="foot">
+  <div id="teach" class="hide">
+   <input id="tq" placeholder="Question">
+   <textarea id="ta" rows="2" placeholder="Answer to keep exactly as written"></textarea>
+   <textarea id="tal" rows="2" placeholder="Other ways to ask (optional, one per line)"></textarea>
+   <div class="row"><button id="tsave">Save answer</button><button class="sec" id="tcancel">Cancel</button></div>
+  </div>
+  <div id="recbar" class="hide muted" style="display:flex;gap:8px;align-items:center;padding-bottom:6px"><span style="flex:1;color:#f87171">● Recording <b id="rectime">0:00</b></span><button id="recstop" style="min-height:36px">Stop &amp; save</button><button class="sec" id="reccancel" style="min-height:36px">Cancel</button></div>
+  <div id="planbar" class="hide" role="status"></div>
+  <div id="learnbar" class="hide muted" style="display:flex;gap:8px;align-items:center;padding-bottom:6px"><span style="flex:1">Ithu enakku theriyaadhu. Next message-la answer type pannunga, naan kathukkiren.</span><button class="sec" id="learncancel" style="min-height:36px">Cancel</button></div>
+  <div id="status">Offline | No network | Data stays on this phone</div>
+  <div class="row">
+   <textarea id="text" rows="1" placeholder="Type here… (Tamil / Tanglish / Telugu / Tenglish / English)"></textarea>
+   <button class="sec" id="plus" title="Photo / audio" aria-label="Add photo or audio">＋</button>
+   <button class="sec" id="mic" title="Speak">🎤</button>
+   <button class="sec" id="teachbtn">Teach</button>
+   <button class="sec" id="addtxt" title="Teach this character">Train</button>
+   <button class="sec" id="rem">Remember</button>
+   <button id="send">Send</button>
+  </div>
+ </footer>
+</div>
+<div id="settings" class="hide">
+ <div class="in">
+  <button class="sec" id="sclose">← Back</button>
+  <h2>Online AI (Gemini) - optional</h2>
+  <div class="muted">Off by default. When ON and your saved memory has no answer, only the question you typed is sent to Google Gemini. Your saved memories are never sent. The API key is stored encrypted with your passphrase.</div>
+  <label class="chk"><input type="checkbox" id="s_online"> Use Gemini when memory has no answer</label>
+  <input id="s_key" type="password" autocomplete="off" placeholder="Gemini API key (leave empty to keep the saved one)">
+  <input id="s_model" placeholder="Model name">
+  <div class="row"><button id="s_save">Save</button><button class="sec" id="s_clear">Remove key</button></div>
+  <div id="s_msg" class="muted"></div>
+  <h2>Backup</h2>
+  <div class="muted">Encrypted file with your memories, characters and chats. Adds to existing data on import; nothing is replaced.</div>
+  <input id="b_pw" type="password" autocomplete="off" placeholder="Backup password (8+ characters)">
+  <div class="row"><button id="b_exp">Export backup</button><button class="sec" id="b_imp">Import backup</button></div>
+  <input id="b_file" type="file" class="hide">
+  <div id="b_msg" class="muted"></div>
+  <h2>Voice</h2>
+  <select id="v_lang"><option value="ta-IN">Tamil (ta-IN)</option><option value="te-IN">Telugu (te-IN)</option><option value="en-IN">English (en-IN)</option></select>
+  <label class="chk"><input type="checkbox" id="v_auto"> Read replies aloud</label>
+  <div class="muted">Speech-to-text in Chrome uses Google's speech service over the internet. Reading aloud works offline if the tablet has a Tamil voice installed.</div>
+ </div>
+</div>
+<div id="textp" class="hide" style="position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:16px;z-index:5">
+ <div style="max-width:620px;margin:0 auto;display:flex;flex-direction:column;gap:10px">
+  <button class="sec" id="t_close">← Back</button>
+  <h2 style="font-size:1.05rem;margin:6px 0">Train: <span id="t_who"></span></h2>
+  <div class="muted">Everything here is saved on this phone only, for this character only. Teach once and it is remembered. Nothing is rewritten.</div>
+
+  <h2 style="font-size:1rem;margin:10px 0 0">1. Paste text (Q&amp;A or story)</h2>
+  <div class="muted">Lines <b>Q: …</b> then <b>A: …</b> (or கேள்வி: / பதில்:) become exact answers. Several Q: lines in a row = other ways to ask the same thing. A blank line ends an answer. Everything else is kept as a story: offline it shows the matching passage exactly as written; with Online AI it is sent as context to Gemini.</div>
+  <input id="t_title" placeholder="Title (optional)">
+  <textarea id="t_text" rows="9" style="max-height:none;width:100%" placeholder="Paste here…"></textarea>
+  <div class="row"><button id="t_save">Save text</button><button class="sec" id="t_filebtn">Import file (.txt .csv .json)</button></div>
+  <input id="t_file" type="file" accept=".txt,.csv,.json,text/plain,text/csv,application/json" class="hide">
+  <div id="t_msg" class="muted"></div>
+  <div id="t_list"></div>
+
+  <h2 style="font-size:1rem;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px">2. Triggers (fixed replies)</h2>
+  <div class="muted">When the whole message equals a trigger (any spelling style), the character replies with one of the replies, picked at random.</div>
+  <textarea id="g_trig" rows="3" style="max-height:none;width:100%" placeholder="Triggers, one per line&#10;good morning&#10;காலை வணக்கம்&#10;kaalai vanakkam"></textarea>
+  <textarea id="g_rep" rows="3" style="max-height:none;width:100%" placeholder="Replies, one per line (a random one is used)"></textarea>
+  <button id="g_save">Save trigger</button>
+  <div id="g_msg" class="muted"></div>
+  <div id="g_list"></div>
+
+  <h2 style="font-size:1rem;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px">3. Saved answers (edit / delete)</h2>
+  <div id="s_list"></div>
+
+  <h2 style="font-size:1rem;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px">4. WhatsApp chat history</h2>
+  <div class="muted">In WhatsApp: open a chat → ⋮ → More → Export chat → Without media. Choose that .txt (or .zip) file here. Then pick whose replies the app should use. Offline, it answers with that person's <b>real past replies</b> to similar messages (nothing new is written). Ask <b>history 12/03/2024</b>, <b>history yesterday 9 pm</b> or <b>history 5 march Name</b> to see the old chat by date, time and name. Stays on this device, for this character only. Use only chats you have the right to keep.</div>
+  <button class="sec" id="w_filebtn">Choose WhatsApp export (.txt / .zip)</button>
+  <input id="w_file" type="file" accept=".txt,.zip,text/plain,application/zip" class="hide">
+  <div id="w_prev" class="hide" style="display:flex;flex-direction:column;gap:8px">
+   <div id="w_info" class="muted"></div>
+   <label class="muted">Reply as: <select id="w_who"></select></label>
+   <button id="w_import">Import and train</button>
+  </div>
+  <div id="w_msg" class="muted"></div>
+  <div id="w_list"></div>
+
+  <h2 style="font-size:1rem;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px">5. Diary and loan ledger (auto-saved)</h2>
+  <div class="muted">Just tell it what happened, e.g. <b>Innaki kovil ponen, tiles work nadanchu</b> or <b>Innaki Kumar kitta advance 5000 vankinen</b>. It saves automatically with the real date (innaki / netru become the actual date). Ask <b>tiles work eppa nadanchu?</b>, <b>innaki enna panninen?</b>, <b>Kumar balance?</b>, <b>Kumar history?</b>. Plans work too: <b>December 30 kovilukku poganum</b> (a future date + poganum / vellali / vendum) is saved as a plan; ask <b>kovilukku eppa poganum?</b> or <b>naalaiku enna plan?</b>. Today's and tomorrow's plans show at the top when you open the app (it cannot ring an alarm). Questions are never saved. Wrong entry? Delete it here.</div>
+  <div id="j_bal" class="muted"></div>
+  <div id="j_list"></div>
+ </div>
+</div>
+<div id="sheet" class="hide">
+ <button class="sec" id="a_cam">📷 Take photo</button>
+ <button class="sec" id="a_pic">🖼 Choose photo</button>
+ <button class="sec" id="a_rec">🎙 Record audio</button>
+ <button class="sec" id="a_aud">🎵 Choose audio file</button>
+ <button class="sec" id="a_close">Close</button>
+ <div class="muted" style="font-size:.8rem">Saved encrypted on this phone only (max 12 MB each). Type a caption first if you want one. No AI looks at them.</div>
+ <input id="f_cam" type="file" accept="image/*" capture="environment" class="hide">
+ <input id="f_pic" type="file" accept="image/*" class="hide">
+ <input id="f_aud" type="file" accept="audio/*" class="hide">
+</div>
+<div id="viewer" class="hide"><img id="viewimg" alt=""></div>
+<div id="boot" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#fff;font:18px sans-serif;text-align:center;padding:24px"><div id="bootmsg">Loading offline engine… (first time only, about 17 MB)</div></div>
+<script src="boot.js"></script>
+</body></html>
