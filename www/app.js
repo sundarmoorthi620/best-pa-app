@@ -307,9 +307,12 @@ $("recstop").onclick=()=>{if(mr&&mr.state!=="inactive")mr.stop()};
 $("reccancel").onclick=()=>{cancelled=true;if(mr&&mr.state!=="inactive")mr.stop();else recEnd()};
 
 // ---- Translate: offline phrase book, online Gemini, live conversation ----
-const TL={en:["English","en-IN"],ta:["தமிழ் Tamil","ta-IN"],te:["తెలుగు Telugu","te-IN"],tg:["Tanglish","en-IN"],tn:["Tenglish","en-IN"]};
-const TNAME={en:"English",ta:"Tamil (Tamil script)",te:"Telugu (Telugu script)",tg:"Tanglish (Tamil written in English letters)",tn:"Tenglish (Telugu written in English letters)"};
-const SPEAKABLE=["en","ta","te"];
+const TL={en:["English","en-IN"],ta:["தமிழ் Tamil","ta-IN"],te:["తెలుగు Telugu","te-IN"],tg:["Tanglish","en-IN"],tn:["Tenglish","en-IN"],
+ hi:["हिन्दी Hindi","hi-IN"],kn:["ಕನ್ನಡ Kannada","kn-IN"],ml:["മലയാളം Malayalam","ml-IN"],bn:["বাংলা Bengali","bn-IN"],mr:["मराठी Marathi","mr-IN"],gu:["ગુજરાતી Gujarati","gu-IN"],pa:["ਪੰਜਾਬੀ Punjabi","pa-IN"],ur:["اردو Urdu","ur-IN"],ar:["العربية Arabic","ar-SA"],fr:["Français French","fr-FR"],de:["Deutsch German","de-DE"],es:["Español Spanish","es-ES"],zh:["中文 Chinese","zh-CN"],ja:["日本語 Japanese","ja-JP"]};
+const BASE5=["en","ta","te","tg","tn"];
+const TNAME={en:"English",ta:"Tamil (Tamil script)",te:"Telugu (Telugu script)",tg:"Tanglish (Tamil written in English letters)",tn:"Tenglish (Telugu written in English letters)",
+ hi:"Hindi (Devanagari)",kn:"Kannada",ml:"Malayalam",bn:"Bengali",mr:"Marathi",gu:"Gujarati",pa:"Punjabi (Gurmukhi)",ur:"Urdu",ar:"Arabic",fr:"French",de:"German",es:"Spanish",zh:"Chinese (Simplified)",ja:"Japanese"};
+const SPEAKABLE=Object.keys(TL).filter(k=>k!=="tg"&&k!=="tn");
 function trFill(sel,withAuto,val){sel.innerHTML="";if(withAuto){const o=document.createElement("option");o.value="auto";o.textContent="Auto detect";sel.appendChild(o)}
   Object.keys(TL).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=TL[k][0];sel.appendChild(o)});sel.value=val}
 function speakAs(t,code){sayText(t,(TL[code]||TL.en)[1])}
@@ -324,8 +327,9 @@ async function geminiTranslate(text,src,dst){
   const j=await r.json();const t=(((j.candidates||[])[0]||{}).content||{}).parts;
   const out=(t||[]).map(p=>p.text||"").join("").trim();if(!out)throw new Error("Gemini sent an empty answer");return out}
 async function translateText(text,src,dst){
-  const o=api("/tr_lookup",{text,src,dst});
-  if(o.found)return {text:o.text,how:"Offline phrase book"};
+  if((src==="auto"||BASE5.includes(src))&&BASE5.includes(dst)){
+    const o=api("/tr_lookup",{text,src,dst});
+    if(o.found)return {text:o.text,how:"Offline phrase book"}}
   if(src===dst)return {text,how:"Same language"};
   refreshMode();
   if(!online)throw new Error("Offline phrase book-la illa. Online AI ON panni (Settings: Gemini key) try pannunga, illa 'Save phrase' la add pannunga.");
@@ -346,7 +350,8 @@ $("tr_mic").onclick=async()=>{const s=$("tr_src").value;const code=SPEAKABLE.inc
   try{const t=await listen(TL[code][1]);if(t){$("tr_in").value=t;$("tr_go").onclick()}else $("tr_msg").textContent="Onnum kekkala."}catch(e){$("tr_msg").textContent=e.message}};
 $("tr_copy").onclick=async()=>{try{await navigator.clipboard.writeText(trLast);$("tr_msg").textContent="Copied."}catch(e){$("tr_msg").textContent="Copy panna mudiyala. Text-a thottu select pannunga."}};
 $("tr_say").onclick=()=>speakAs(trLast,$("tr_dst").value);
-$("tr_save").onclick=()=>{const e={};const s=$("tr_src").value;if(s!=="auto"){e[s]=$("tr_in").value.trim()}else{$("tr_msg").textContent="Save panna source mozhi-ya select pannunga (Auto illa).";return}
+$("tr_save").onclick=()=>{const e={};const s=$("tr_src").value;
+  if(!BASE5.includes($("tr_dst").value)||(s!=="auto"&&!BASE5.includes(s))){$("tr_msg").textContent="Phrase book-la English, Tamil, Telugu, Tanglish, Tenglish mattum save aagum.";return}if(s!=="auto"){e[s]=$("tr_in").value.trim()}else{$("tr_msg").textContent="Save panna source mozhi-ya select pannunga (Auto illa).";return}
   e[$("tr_dst").value]=trLast;try{api("/tr_add",e);$("tr_msg").textContent="Phrase saved. Ini offline-la varum.";refreshPhrases()}catch(x){$("tr_msg").textContent=x.message}};
 function lvAdd(who,orig,tr,code){const d=document.createElement("div");d.className="b "+(who==="me"?"u":"a");d.style.maxWidth="100%";
   d.appendChild(document.createTextNode(tr+"\n"));const small=document.createElement("span");small.className="tag";small.textContent=(who==="me"?"Naan: ":"Avanga: ")+orig;d.appendChild(small);

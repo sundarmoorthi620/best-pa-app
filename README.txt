@@ -33,3 +33,5 @@ Notes
   Make the GitHub repository PRIVATE (Settings > Danger zone > Change visibility) because the key file is inside it.
 
 UPDATE 3: native text-to-speech (Read / read aloud now works in the APK); Gemini errors show Google's message.
+
+UPDATE 4: 14 more languages in Translate (Hindi, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Urdu, Arabic, French, German, Spanish, Chinese, Japanese) - online (Gemini) only.
