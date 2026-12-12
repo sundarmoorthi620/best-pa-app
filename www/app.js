@@ -168,19 +168,28 @@ $("b_file").onchange=async()=>{const f=$("b_file").files[0];if(!f)return;
     const r=api("/import_backup",{data:btoa(bin),password:$("b_pw").value});
     $("b_msg").textContent="Imported: "+r.records+" memory records, "+r.chats+" chats added.";loadChats(chat)}
   catch(e){$("b_msg").textContent=e.message}$("b_file").value=""};
-// ---- voice input ----
+// ---- voice input (native Android recognizer in the APK, Chrome recognizer on the web) ----
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(!SR)$("mic").classList.add("hide");
-let rec=null;
-$("mic").onclick=()=>{
-  if(rec){rec.stop();return}
-  rec=new SR();rec.lang=lang();rec.interimResults=false;rec.maxAlternatives=1;
-  $("mic").textContent="⏹";$("status").textContent="Listening… (needs internet in Chrome)";
-  rec.onresult=e=>{const t=e.results[0][0].transcript;$("text").value=($("text").value?$("text").value+" ":"")+t};
-  rec.onerror=e=>{$("status").textContent="Voice problem: "+e.error};
-  rec.onend=()=>{rec=null;$("mic").textContent="🎤";if($("status").textContent.startsWith("Listening"))$("status").textContent="Offline | Data stays on this phone"};
-  try{rec.start()}catch(e){rec=null;$("mic").textContent="🎤"}
-};
+const NSR=()=>{try{return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.SpeechRecognition}catch(e){return null}};
+async function listen(locale){
+  const P=NSR();
+  if(P){
+    const av=await P.available();
+    if(!av.available)throw new Error("This phone has no speech recognizer (turn on the Google app / voice typing).");
+    try{await P.requestPermissions()}catch(e){}
+    const r=await P.start({language:locale,maxResults:1,prompt:"Pesunga…",partialResults:false,popup:true});
+    return String((r&&r.matches&&r.matches[0])||"").trim()}
+  if(!SR)throw new Error("Voice input is not available here.");
+  return await new Promise((ok,bad)=>{const rc=new SR();rc.lang=locale;rc.interimResults=false;rc.maxAlternatives=1;
+    rc.onresult=e=>ok(String(e.results[0][0].transcript||"").trim());rc.onerror=e=>bad(new Error("Voice problem: "+e.error));
+    rc.onend=()=>ok("");try{rc.start()}catch(e){bad(e)}})}
+if(!SR&&!NSR())$("mic").classList.add("hide");
+let listening=false;
+$("mic").onclick=async()=>{
+  if(listening)return;listening=true;$("mic").textContent="…";$("status").textContent="Listening… (needs internet)";
+  try{const t=await listen(lang());if(t)$("text").value=($("text").value?$("text").value+" ":"")+t}
+  catch(e){$("status").textContent=e.message||"Voice problem"}
+  listening=false;$("mic").textContent="🎤";if($("status").textContent.startsWith("Listening"))$("status").textContent="Offline | Data stays on this phone"};
 
 // ---- Train: paste text / file, triggers, saved answers (per character) ----
 function row(box,text,buttons){
@@ -289,3 +298,66 @@ $("a_rec").onclick=async()=>{
 };
 $("recstop").onclick=()=>{if(mr&&mr.state!=="inactive")mr.stop()};
 $("reccancel").onclick=()=>{cancelled=true;if(mr&&mr.state!=="inactive")mr.stop();else recEnd()};
+
+// ---- Translate: offline phrase book, online Gemini, live conversation ----
+const TL={en:["English","en-IN"],ta:["தமிழ் Tamil","ta-IN"],te:["తెలుగు Telugu","te-IN"],tg:["Tanglish","en-IN"],tn:["Tenglish","en-IN"]};
+const TNAME={en:"English",ta:"Tamil (Tamil script)",te:"Telugu (Telugu script)",tg:"Tanglish (Tamil written in English letters)",tn:"Tenglish (Telugu written in English letters)"};
+const SPEAKABLE=["en","ta","te"];
+function trFill(sel,withAuto,val){sel.innerHTML="";if(withAuto){const o=document.createElement("option");o.value="auto";o.textContent="Auto detect";sel.appendChild(o)}
+  Object.keys(TL).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=TL[k][0];sel.appendChild(o)});sel.value=val}
+function speakAs(t,code){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=(TL[code]||TL.en)[1];speechSynthesis.speak(u)}catch(e){}}
+async function geminiTranslate(text,src,dst){
+  const k=api("/gemini_key",{character:$("who").value});
+  const from=src==="auto"?"Detect the source language (Tamil, Telugu, English, Tanglish or Tenglish).":"Source language: "+TNAME[src]+".";
+  const sys="You are a translator. "+from+" Translate into "+TNAME[dst]+". Output ONLY the translation, nothing else. Keep names and numbers unchanged.";
+  const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(k.model)+":generateContent",
+    {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k.key},
+     body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:text}]}]})});
+  if(!r.ok)throw new Error("Gemini error "+r.status+(r.status===400||r.status===403?" (check the API key / model)":""));
+  const j=await r.json();const t=(((j.candidates||[])[0]||{}).content||{}).parts;
+  const out=(t||[]).map(p=>p.text||"").join("").trim();if(!out)throw new Error("Gemini sent an empty answer");return out}
+async function translateText(text,src,dst){
+  const o=api("/tr_lookup",{text,src,dst});
+  if(o.found)return {text:o.text,how:"Offline phrase book"};
+  if(src===dst)return {text,how:"Same language"};
+  refreshMode();
+  if(!online)throw new Error("Offline phrase book-la illa. Online AI ON panni (Settings: Gemini key) try pannunga, illa 'Save phrase' la add pannunga.");
+  if(!navigator.onLine)throw new Error("Internet illa. Online translate-ku internet venum.");
+  return {text:await geminiTranslate(text,src,dst),how:"Gemini (online)"}}
+let trLast="";
+function trShow(t,how){const o=$("tr_out");o.textContent=t;o.classList.remove("hide");$("tr_actions").classList.remove("hide");trLast=t;$("tr_msg").textContent=how}
+$("trbtn").onclick=()=>{trFill($("tr_src"),true,"auto");trFill($("tr_dst"),false,"ta");trFill($("lv_me"),false,"ta");trFill($("lv_they"),false,"en");
+  try{const v=localStorage.getItem("pa_lv");if(v){const j=JSON.parse(v);$("lv_me").value=j.me;$("lv_they").value=j.they}}catch(e){}
+  refreshPhrases();$("tr").classList.remove("hide")};
+$("trclose").onclick=()=>{$("tr").classList.add("hide");try{speechSynthesis.cancel()}catch(e){}};
+$("tr_swap").onclick=()=>{const a=$("tr_src").value,b=$("tr_dst").value;if(a!=="auto")$("tr_dst").value=a;$("tr_src").value=b};
+$("tr_clear").onclick=()=>{$("tr_in").value="";$("tr_out").classList.add("hide");$("tr_actions").classList.add("hide")};
+$("tr_go").onclick=async()=>{const t=$("tr_in").value.trim();if(!t)return;$("tr_msg").textContent="Translating…";
+  try{const r=await translateText(t,$("tr_src").value,$("tr_dst").value);trShow(r.text,r.how)}catch(e){$("tr_msg").textContent=e.message}};
+$("tr_mic").onclick=async()=>{const s=$("tr_src").value;const code=SPEAKABLE.includes(s)?s:(s==="tg"?"ta":s==="tn"?"te":"en");
+  $("tr_msg").textContent="Listening… ("+TL[code][0]+")";
+  try{const t=await listen(TL[code][1]);if(t){$("tr_in").value=t;$("tr_go").onclick()}else $("tr_msg").textContent="Onnum kekkala."}catch(e){$("tr_msg").textContent=e.message}};
+$("tr_copy").onclick=async()=>{try{await navigator.clipboard.writeText(trLast);$("tr_msg").textContent="Copied."}catch(e){$("tr_msg").textContent="Copy panna mudiyala. Text-a thottu select pannunga."}};
+$("tr_say").onclick=()=>speakAs(trLast,$("tr_dst").value);
+$("tr_save").onclick=()=>{const e={};const s=$("tr_src").value;if(s!=="auto"){e[s]=$("tr_in").value.trim()}else{$("tr_msg").textContent="Save panna source mozhi-ya select pannunga (Auto illa).";return}
+  e[$("tr_dst").value]=trLast;try{api("/tr_add",e);$("tr_msg").textContent="Phrase saved. Ini offline-la varum.";refreshPhrases()}catch(x){$("tr_msg").textContent=x.message}};
+function lvAdd(who,orig,tr,code){const d=document.createElement("div");d.className="b "+(who==="me"?"u":"a");d.style.maxWidth="100%";
+  d.appendChild(document.createTextNode(tr+"\n"));const small=document.createElement("span");small.className="tag";small.textContent=(who==="me"?"Naan: ":"Avanga: ")+orig;d.appendChild(small);
+  const b=document.createElement("button");b.className="spk sec";b.textContent="🔊";b.onclick=()=>speakAs(tr,code);d.appendChild(b);
+  $("lv_log").appendChild(d);$("lv_log").scrollTop=$("lv_log").scrollHeight}
+async function lvTurn(who){
+  const me=$("lv_me").value,they=$("lv_they").value;
+  try{localStorage.setItem("pa_lv",JSON.stringify({me,they}))}catch(e){}
+  const from=who==="me"?me:they,to=who==="me"?they:me;
+  const code=SPEAKABLE.includes(from)?from:(from==="tg"?"ta":"te");
+  $("tr_msg").textContent="Listening… ("+TL[code][0]+")";
+  try{const t=await listen(TL[code][1]);if(!t){$("tr_msg").textContent="Onnum kekkala.";return}
+    $("tr_msg").textContent="Translating…";const r=await translateText(t,from,to);
+    lvAdd(who,t,r.text,to);$("tr_msg").textContent=r.how;if($("lv_read").checked)speakAs(r.text,to)}
+  catch(e){$("tr_msg").textContent=e.message}}
+$("lv_they_btn").onclick=()=>lvTurn("they");$("lv_me_btn").onclick=()=>lvTurn("me");
+function refreshPhrases(){const box=$("p_list");box.textContent="";
+  api("/tr_list").items.forEach(it=>{const t=Object.keys(TL).filter(k=>it[k]).map(k=>TL[k][0].split(" ").pop()+": "+it[k]).join("\n");
+    row(box,t,[["Delete",()=>{if(confirm("Delete this phrase?")){api("/tr_delete",{id:it.id});refreshPhrases()}}]])})}
+$("p_add").onclick=()=>{const e={};["en","ta","te","tg","tn"].forEach(k=>{const v=$("p_"+k).value.trim();if(v)e[k]=v});
+  try{api("/tr_add",e);["en","ta","te","tg","tn"].forEach(k=>$("p_"+k).value="");$("p_msg").textContent="Saved. Offline-la use aagum.";refreshPhrases()}catch(x){$("p_msg").textContent=x.message}};

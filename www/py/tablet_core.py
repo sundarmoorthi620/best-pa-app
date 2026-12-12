@@ -24,6 +24,7 @@ import random
 import tempfile
 import whatsapp as wa
 import journal as jr
+import phrasebook as pb
 
 from memory_engine import (BACKUP_MAGIC, MemoryEngine, WrongPassword, _password_key,
                            normalize)
@@ -433,6 +434,7 @@ class TabletCore:
             "texts": self._load("tablet_texts", []),
             "triggers": self._load("tablet_triggers", []),
             "journal": self._load("tablet_journal", {"items": []})["items"],
+            "phrases": self._load("tablet_phrases", {"items": []})["items"],
             "wa": {"index": self._load("tablet_wa_index", []),
                    "data": {str(e["id"]): self._load(f"tablet_wa_{e['id']}", {}) for e in self._load("tablet_wa_index", [])}},
             "media": self._export_media(),
@@ -521,6 +523,7 @@ class TabletCore:
         if raw[:len(TABLET_BACKUP_MAGIC)] == TABLET_BACKUP_MAGIC:
             self._wa_restore(body.get("wa") or {}, names)
             self._journal_restore(body.get("journal") or [], names)
+            self._phrases_restore(body.get("phrases") or [])
         return {"records": int(added), "chats": chats_added}
 
     # ---- diary + loan ledger (offline) ----------------------------------------
@@ -616,6 +619,47 @@ class TabletCore:
                 continue
             data["items"].append({**e, "id": data["next"]}); data["next"] += 1; have.add(key)
         self._store("tablet_journal", data)
+
+    # ---- offline phrase translation (lookup only; online translation is done by the page) ----
+    def _phrases(self) -> dict[str, Any]:
+        return self._load("tablet_phrases", {"next": 1, "items": []})
+
+    def tr_lookup(self, text: str, src: str, dst: str) -> dict[str, Any]:
+        if dst not in pb.LANGS or (src != "auto" and src not in pb.LANGS):
+            raise TabletError("Choose the languages.")
+        hit = pb.lookup(text, src, dst, self._phrases()["items"])
+        return {"found": bool(hit), **(hit or {})}
+
+    def tr_list(self) -> list[dict[str, Any]]:
+        return list(reversed(self._phrases()["items"]))
+
+    def tr_add(self, entry: dict[str, Any]) -> None:
+        item = {lg: str(entry.get(lg, "")).strip()[:500] for lg in pb.LANGS if str(entry.get(lg, "")).strip()}
+        if len(item) < 2:
+            raise TabletError("Give the phrase in at least two languages.")
+        data = self._phrases()
+        for e in data["items"]:
+            if all(e.get(k) == v for k, v in item.items()):
+                return
+        data["items"].append({**item, "id": data["next"]})
+        data["next"] += 1
+        self._store("tablet_phrases", data)
+
+    def tr_delete(self, pid: int) -> None:
+        data = self._phrases()
+        keep = [e for e in data["items"] if e["id"] != pid]
+        if len(keep) == len(data["items"]):
+            raise TabletError("Not found.")
+        data["items"] = keep
+        self._store("tablet_phrases", data)
+
+    def _phrases_restore(self, items: list[dict[str, Any]]) -> None:
+        for e in items:
+            if isinstance(e, dict):
+                try:
+                    self.tr_add(e)
+                except TabletError:
+                    pass
 
     # ---- WhatsApp chat history (offline; real past replies only) ------------
     def _wa_entries(self, character: str) -> list[dict[str, Any]]:
@@ -1005,6 +1049,16 @@ class TabletCore:
                     return {"ok": True}
                 if path == "/plans_due":
                     return {"items": self.plans_due(str(body.get("character", "")), body.get("now"))}
+                if path == "/tr_lookup":
+                    return self.tr_lookup(str(body.get("text", "")), str(body.get("src", "auto")), str(body.get("dst", "")))
+                if path == "/tr_list":
+                    return {"items": self.tr_list()}
+                if path == "/tr_add":
+                    self.tr_add(body)
+                    return {"ok": True}
+                if path == "/tr_delete":
+                    self.tr_delete(int(body.get("id", -1)))
+                    return {"ok": True}
                 if path == "/journal_list":
                     return {"items": self.journal_list(str(body.get("character", "")))}
                 if path == "/journal_delete":

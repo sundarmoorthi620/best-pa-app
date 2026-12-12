@@ -36,9 +36,9 @@ textarea{flex:1;resize:none;max-height:140px}
 .hide{display:none!important}
 .tag{display:block;font-size:.75rem;color:var(--muted);margin-bottom:2px}
 .spk{background:none;border:0;min-height:32px;padding:0 6px;font-size:1rem}
-#settings{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:16px;z-index:5}
-#settings .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
-#settings h2{font-size:1rem;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px}
+#settings,#tr{position:fixed;inset:0;background:var(--bg);overflow-y:auto;padding:16px;z-index:5}
+#settings .in,#tr .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+#settings h2,#tr h2{font-size:1rem;margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px}
 label.chk{display:flex;gap:10px;align-items:center}label.chk input{min-height:0;width:22px;height:22px}
 .muted{font-size:.9rem;color:var(--muted)}
 #teach{padding:10px 0;display:flex;flex-direction:column;gap:8px}
@@ -47,6 +47,9 @@ label.chk{display:flex;gap:10px;align-items:center}label.chk input{min-height:0;
 #planbar.hide{display:none!important}
 .item{border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .item .row{margin-top:6px}
+.lv{display:flex;flex-direction:column;gap:8px;max-height:38vh;overflow-y:auto}
+.big{min-height:64px;font-size:1.05rem;flex:1}
+.tl{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.tl select{flex:1 1 120px}
 
 #recbar.hide{display:none!important}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);padding:12px 12px calc(12px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
@@ -95,6 +98,7 @@ footer .row button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:.8rem}
   <button class="sec" id="addc" title="Add character">+</button>
   <select id="chat" aria-label="Chat"></select>
   <button class="sec" id="new">New chat</button>
+  <button class="sec" id="trbtn" title="Translate" aria-label="Translate">🌐</button>
   <button class="sec" id="gear" title="Settings" aria-label="Settings">⚙</button>
  </header>
  <div id="msgs" class="hide"></div>
@@ -119,6 +123,29 @@ footer .row button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:.8rem}
    <button id="send">Send</button>
   </div>
  </footer>
+</div>
+<div id="tr" class="hide">
+ <div class="in">
+  <button class="sec" id="trclose">← Back</button>
+  <h2>Translate</h2>
+  <div class="tl"><select id="tr_src"></select><button class="sec" id="tr_swap" title="Swap">⇄</button><select id="tr_dst"></select></div>
+  <textarea id="tr_in" rows="3" placeholder="Paste or type here"></textarea>
+  <div class="row"><button id="tr_go">Translate</button><button class="sec" id="tr_mic" title="Speak">🎤</button><button class="sec" id="tr_clear">Clear</button></div>
+  <div id="tr_out" class="item hide"></div>
+  <div id="tr_actions" class="row hide"><button class="sec" id="tr_copy">Copy</button><button class="sec" id="tr_say">🔊 Read</button><button class="sec" id="tr_save">Save phrase</button></div>
+  <div id="tr_msg" class="muted">Offline: phrase book only (built-in common phrases + phrases you save). Online AI ON + Gemini key: any sentence.</div>
+  <h2>Live conversation</h2>
+  <div class="muted">Top: avanga mozhi. Bottom: unga mozhi. Button-a thattu pesunga.</div>
+  <div class="tl"><select id="lv_me"></select><span class="muted">↔</span><select id="lv_they"></select></div>
+  <label class="chk"><input type="checkbox" id="lv_read" checked> Translation-a read aloud pannu</label>
+  <div class="row"><button class="big sec" id="lv_they_btn">👂 Avanga pesuraanga</button><button class="big" id="lv_me_btn">🎤 Naan pesuren</button></div>
+  <div id="lv_log" class="lv"></div>
+  <h2>My saved phrases</h2>
+  <div class="muted">Offline-la use aagum. Ore phrase-a edhana rendu mozhi-la type pannunga.</div>
+  <input id="p_en" placeholder="English"><input id="p_ta" placeholder="தமிழ் (Tamil)"><input id="p_te" placeholder="తెలుగు (Telugu)"><input id="p_tg" placeholder="Tanglish"><input id="p_tn" placeholder="Tenglish">
+  <div class="row"><button id="p_add">Save phrase</button></div>
+  <div id="p_msg" class="muted"></div><div id="p_list"></div>
+ </div>
 </div>
 <div id="settings" class="hide">
  <div class="in">

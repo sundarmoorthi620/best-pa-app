@@ -19,3 +19,15 @@ Notes
 - Online (Gemini) stays OFF unless you turn it on in Settings.
 - This is a personal-use APK (debug signed). Play Protect may show a warning: choose "Install anyway".
   A Play Store release needs a signing key and a Play developer account.
+
+-------------------------------------------------------------
+UPDATE 2: Translate screen + fixed signing key
+-------------------------------------------------------------
+* New globe button (top bar) = Translate.
+  - Offline: phrase book (built-in common phrases + phrases you save).
+  - Online ON + Gemini key: any sentence, via Gemini.
+  - Live conversation: "Avanga pesuraanga" / "Naan pesuren" buttons (native Android speech recognizer).
+* The chat mic button now also works in the APK.
+* bestpa.jks = fixed signing key. After this update, newer APKs install OVER the old app and keep the data.
+  THIS ONE UPDATE needs uninstall of the old app first (it was signed with a different key): export a Backup first!
+  Make the GitHub repository PRIVATE (Settings > Danger zone > Change visibility) because the key file is inside it.
