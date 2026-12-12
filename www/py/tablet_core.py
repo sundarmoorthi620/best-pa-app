@@ -406,7 +406,7 @@ class TabletCore:
         return {"key": s["key"], "model": s.get("model") or DEFAULT_MODEL,
                 "context": self._wa_style(character or DEFAULT_PA) + self.context_for(character or DEFAULT_PA)}
 
-    def replace_last(self, chat_id: int, text: str, src: str) -> None:
+    def replace_last(self, chat_id: int, text: str, src: str, remember_for: str = "") -> None:
         """Replace the last assistant reply (a 'no match') with an online answer."""
         data = self._chats()
         chat = data["chats"].get(str(chat_id))
@@ -417,6 +417,9 @@ class TabletCore:
             raise TabletError("That reply already came from your memory.")
         chat["messages"][-1] = {"role": "assistant", "text": text, "src": src}
         self._store("tablet_chats", data)
+        if remember_for and len(chat["messages"]) >= 2 and chat["messages"][-2]["role"] == "user":
+            self._check(remember_for)
+            self._remember_exchange(remember_for, chat["messages"][-2]["text"], text)   # keep it for offline use
 
     # ---- encrypted backup (passphrase-protected file) ----------------------
     def export_backup(self, password: str) -> str:
@@ -435,6 +438,7 @@ class TabletCore:
             "triggers": self._load("tablet_triggers", []),
             "journal": self._load("tablet_journal", {"items": []})["items"],
             "phrases": self._load("tablet_phrases", {"items": []})["items"],
+            "convs": self._load("tablet_convs", {"items": []})["items"],
             "wa": {"index": self._load("tablet_wa_index", []),
                    "data": {str(e["id"]): self._load(f"tablet_wa_{e['id']}", {}) for e in self._load("tablet_wa_index", [])}},
             "media": self._export_media(),
@@ -524,6 +528,7 @@ class TabletCore:
             self._wa_restore(body.get("wa") or {}, names)
             self._journal_restore(body.get("journal") or [], names)
             self._phrases_restore(body.get("phrases") or [])
+            self._convs_restore(body.get("convs") or [])
         return {"records": int(added), "chats": chats_added}
 
     # ---- diary + loan ledger (offline) ----------------------------------------
@@ -660,6 +665,51 @@ class TabletCore:
                     self.tr_add(e)
                 except TabletError:
                     pass
+
+    # ---- saved translated conversations (kept on this phone, encrypted like everything else) ----
+    def _convs(self) -> dict[str, Any]:
+        return self._load("tablet_convs", {"next": 1, "items": []})
+
+    def conv_append(self, sid: str, me: str, they: str, lines: list[Any], now: Optional[dict]) -> None:
+        clean = []
+        for ln in lines or []:
+            if isinstance(ln, dict) and ln.get("who") in ("me", "they") and str(ln.get("orig", "")).strip():
+                clean.append({"who": ln["who"], "orig": str(ln["orig"])[:2000], "tr": str(ln.get("tr", ""))[:2000]})
+        sid = str(sid)[:40]
+        if not clean or not sid:
+            return
+        data = self._convs()
+        conv = next((c for c in data["items"] if c.get("sid") == sid), None)
+        if conv is None:
+            n = now or {}
+            conv = {"id": data["next"], "sid": sid, "me": str(me)[:8], "they": str(they)[:8], "lines": [],
+                    "date": "%04d-%02d-%02d" % (n.get("y", 1970), n.get("m", 1), n.get("d", 1)),
+                    "time": "%02d:%02d" % (n.get("h", 0), n.get("mi", 0))}
+            data["next"] += 1
+            data["items"].append(conv)
+        conv["lines"].extend(clean)
+        self._store("tablet_convs", data)
+
+    def conv_list(self) -> list[dict[str, Any]]:
+        return sorted(self._convs()["items"], key=lambda c: (c["date"], c["time"], c["id"]), reverse=True)
+
+    def conv_delete(self, cid: int) -> None:
+        data = self._convs()
+        keep = [c for c in data["items"] if c["id"] != cid]
+        if len(keep) == len(data["items"]):
+            raise TabletError("Not found.")
+        data["items"] = keep
+        self._store("tablet_convs", data)
+
+    def _convs_restore(self, items: list[dict[str, Any]]) -> None:
+        data = self._convs()
+        have = {c.get("sid") for c in data["items"]}
+        for c in items:
+            if isinstance(c, dict) and c.get("sid") and c["sid"] not in have and isinstance(c.get("lines"), list):
+                data["items"].append({**c, "id": data["next"]})
+                data["next"] += 1
+                have.add(c["sid"])
+        self._store("tablet_convs", data)
 
     # ---- WhatsApp chat history (offline; real past replies only) ------------
     def _wa_entries(self, character: str) -> list[dict[str, Any]]:
@@ -1045,12 +1095,22 @@ class TabletCore:
                 if path == "/gemini_key":
                     return self.gemini_key(str(body.get("character", "")))
                 if path == "/replace_last":
-                    self.replace_last(int(body.get("chat", 0)), str(body.get("text", "")), "gemini")
+                    self.replace_last(int(body.get("chat", 0)), str(body.get("text", "")), "gemini",
+                                      str(body.get("remember_for", "")))
                     return {"ok": True}
                 if path == "/plans_due":
                     return {"items": self.plans_due(str(body.get("character", "")), body.get("now"))}
                 if path == "/tr_lookup":
                     return self.tr_lookup(str(body.get("text", "")), str(body.get("src", "auto")), str(body.get("dst", "")))
+                if path == "/conv_append":
+                    self.conv_append(str(body.get("sid", "")), str(body.get("me", "")), str(body.get("they", "")),
+                                     body.get("lines") or [], body.get("now"))
+                    return {"ok": True}
+                if path == "/conv_list":
+                    return {"items": self.conv_list()}
+                if path == "/conv_delete":
+                    self.conv_delete(int(body.get("id", -1)))
+                    return {"ok": True}
                 if path == "/tr_list":
                     return {"items": self.tr_list()}
                 if path == "/tr_add":

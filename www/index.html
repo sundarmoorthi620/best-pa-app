@@ -138,8 +138,12 @@ footer .row button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:.8rem}
   <div class="muted">Top: avanga mozhi. Bottom: unga mozhi. Button-a thattu pesunga.</div>
   <div class="tl"><select id="lv_me"></select><span class="muted">↔</span><select id="lv_they"></select></div>
   <label class="chk"><input type="checkbox" id="lv_read" checked> Translation-a read aloud pannu</label>
+  <label class="chk"><input type="checkbox" id="lv_auto"> Auto-save conversations on this phone (private, encrypted)</label>
   <div class="row"><button class="big sec" id="lv_they_btn">👂 Avanga pesuraanga</button><button class="big" id="lv_me_btn">🎤 Naan pesuren</button></div>
   <div id="lv_log" class="lv"></div>
+  <div class="row"><button class="sec" id="lv_save">Save this conversation</button><button class="sec" id="lv_new">New conversation</button></div>
+  <h2>Saved conversations</h2>
+  <div id="c_list"></div>
   <h2>My saved phrases</h2>
   <div class="muted">Offline-la use aagum. Ore phrase-a edhana rendu mozhi-la type pannunga.</div>
   <input id="p_en" placeholder="English"><input id="p_ta" placeholder="தமிழ் (Tamil)"><input id="p_te" placeholder="తెలుగు (Telugu)"><input id="p_tg" placeholder="Tanglish"><input id="p_tn" placeholder="Tenglish">
@@ -166,6 +170,7 @@ footer .row button{flex:1 1 0;min-width:0;padding:6px 2px;font-size:.8rem}
   <h2>Voice</h2>
   <select id="v_lang"><option value="ta-IN">Tamil (ta-IN)</option><option value="te-IN">Telugu (te-IN)</option><option value="en-IN">English (en-IN)</option></select>
   <label class="chk"><input type="checkbox" id="v_auto"> Read replies aloud</label>
+  <label class="chk"><input type="checkbox" id="v_rem"> Auto-remember Gemini answers (so they work offline next time)</label>
   <div class="muted">Speech-to-text in Chrome uses Google's speech service over the internet. Reading aloud works offline if the tablet has a Tamil voice installed.</div>
  </div>
 </div>
