@@ -21,7 +21,7 @@ Notes
   A Play Store release needs a signing key and a Play developer account.
 
 -------------------------------------------------------------
-UPDATE 2: Translate screen + fixed signing key
+
 -------------------------------------------------------------
 * New globe button (top bar) = Translate.
   - Offline: phrase book (built-in common phrases + phrases you save).
@@ -31,3 +31,5 @@ UPDATE 2: Translate screen + fixed signing key
 * bestpa.jks = fixed signing key. After this update, newer APKs install OVER the old app and keep the data.
   THIS ONE UPDATE needs uninstall of the old app first (it was signed with a different key): export a Backup first!
   Make the GitHub repository PRIVATE (Settings > Danger zone > Change visibility) because the key file is inside it.
+
+UPDATE 3: native text-to-speech (Read / read aloud now works in the APK); Gemini errors show Google's message.

@@ -15,7 +15,7 @@ function bubble(role,text,src,media,index){
   const del=media?attachMedia(d,media,index):null;
   if(text||!media)d.appendChild(document.createTextNode(text));
   if(del)d.appendChild(del);
-  if(role!=="user"&&"speechSynthesis" in window){const b=document.createElement("button");b.className="spk sec";b.textContent="🔊";b.onclick=()=>speak(text);d.appendChild(b)}
+  if(role!=="user"&&("speechSynthesis" in window||window.Capacitor)){const b=document.createElement("button");b.className="spk sec";b.textContent="🔊";b.onclick=()=>speak(text);d.appendChild(b)}
   $("msgs").appendChild(d);return d}
 const urls=[];
 function blobUrl(m){const bin=atob(m.data),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
@@ -33,7 +33,14 @@ function attachMedia(d,media,index){
   return null
 }
 function lang(){try{return localStorage.getItem("pa_lang")||"ta-IN"}catch(e){return "ta-IN"}}
-function speak(t){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=lang();speechSynthesis.speak(u)}catch(e){}}
+const NTTS=()=>{try{return window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.TextToSpeech}catch(e){return null}};
+async function sayText(t,locale){
+  const P=NTTS();
+  if(P){try{await P.stop()}catch(e){}
+    try{await P.speak({text:t,lang:locale,rate:1.0,pitch:1.0,volume:1.0,category:"playback"});return}
+    catch(e){try{await P.speak({text:t,lang:"en-IN"});if($("status"))$("status").textContent="Indha mozhi voice phone-la illa (Settings > Text-to-speech-la install pannunga).";return}catch(e2){}}}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=locale;speechSynthesis.speak(u)}catch(e){}}
+function speak(t){sayText(t,lang())}
 function scrollEnd(){const m=$("msgs");m.scrollTop=m.scrollHeight}
 function loadMsgs(){urls.splice(0).forEach(u=>URL.revokeObjectURL(u));learning=null;$("learnbar").classList.add("hide");$("msgs").textContent="";if(chat)api("/messages",{chat}).messages.forEach((m,i)=>bubble(m.role,m.text,m.src,m.media,i));scrollEnd()}
 function loadChats(keep){
@@ -64,7 +71,7 @@ async function askGemini(q,who){
   const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(k.model)+":generateContent",
     {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k.key},
      body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:q}]}]})});
-  if(!r.ok)throw new Error("Gemini error "+r.status+(r.status===400||r.status===403?" (check the API key / model)":""));
+  if(!r.ok){let m="";try{m=((await r.json()).error||{}).message||""}catch(e){}throw new Error("Gemini error "+r.status+(m?": "+m.slice(0,140):"")+(r.status===400||r.status===403?" (check the API key / model)":""))}
   const j=await r.json();
   const t=(((j.candidates||[])[0]||{}).content||{}).parts;
   const out=(t||[]).map(p=>p.text||"").join("").trim();
@@ -305,7 +312,7 @@ const TNAME={en:"English",ta:"Tamil (Tamil script)",te:"Telugu (Telugu script)",
 const SPEAKABLE=["en","ta","te"];
 function trFill(sel,withAuto,val){sel.innerHTML="";if(withAuto){const o=document.createElement("option");o.value="auto";o.textContent="Auto detect";sel.appendChild(o)}
   Object.keys(TL).forEach(k=>{const o=document.createElement("option");o.value=k;o.textContent=TL[k][0];sel.appendChild(o)});sel.value=val}
-function speakAs(t,code){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang=(TL[code]||TL.en)[1];speechSynthesis.speak(u)}catch(e){}}
+function speakAs(t,code){sayText(t,(TL[code]||TL.en)[1])}
 async function geminiTranslate(text,src,dst){
   const k=api("/gemini_key",{character:$("who").value});
   const from=src==="auto"?"Detect the source language (Tamil, Telugu, English, Tanglish or Tenglish).":"Source language: "+TNAME[src]+".";
@@ -313,7 +320,7 @@ async function geminiTranslate(text,src,dst){
   const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(k.model)+":generateContent",
     {method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":k.key},
      body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents:[{role:"user",parts:[{text:text}]}]})});
-  if(!r.ok)throw new Error("Gemini error "+r.status+(r.status===400||r.status===403?" (check the API key / model)":""));
+  if(!r.ok){let m="";try{m=((await r.json()).error||{}).message||""}catch(e){}throw new Error("Gemini error "+r.status+(m?": "+m.slice(0,140):"")+(r.status===400||r.status===403?" (check the API key / model)":""))}
   const j=await r.json();const t=(((j.candidates||[])[0]||{}).content||{}).parts;
   const out=(t||[]).map(p=>p.text||"").join("").trim();if(!out)throw new Error("Gemini sent an empty answer");return out}
 async function translateText(text,src,dst){
@@ -329,7 +336,7 @@ function trShow(t,how){const o=$("tr_out");o.textContent=t;o.classList.remove("h
 $("trbtn").onclick=()=>{trFill($("tr_src"),true,"auto");trFill($("tr_dst"),false,"ta");trFill($("lv_me"),false,"ta");trFill($("lv_they"),false,"en");
   try{const v=localStorage.getItem("pa_lv");if(v){const j=JSON.parse(v);$("lv_me").value=j.me;$("lv_they").value=j.they}}catch(e){}
   refreshPhrases();$("tr").classList.remove("hide")};
-$("trclose").onclick=()=>{$("tr").classList.add("hide");try{speechSynthesis.cancel()}catch(e){}};
+$("trclose").onclick=()=>{$("tr").classList.add("hide");try{speechSynthesis.cancel();const P=NTTS();if(P)P.stop()}catch(e){}};
 $("tr_swap").onclick=()=>{const a=$("tr_src").value,b=$("tr_dst").value;if(a!=="auto")$("tr_dst").value=a;$("tr_src").value=b};
 $("tr_clear").onclick=()=>{$("tr_in").value="";$("tr_out").classList.add("hide");$("tr_actions").classList.add("hide")};
 $("tr_go").onclick=async()=>{const t=$("tr_in").value.trim();if(!t)return;$("tr_msg").textContent="Translating…";
